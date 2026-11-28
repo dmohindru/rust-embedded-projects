@@ -1341,6 +1341,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pycontroller"
+version = "0.1.0"
+dependencies = [
+ "esp-alloc",
+ "esp-bootloader-esp-idf",
+ "esp-hal",
+ "esp-rtos",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
