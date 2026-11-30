@@ -1338,6 +1338,7 @@ dependencies = [
  "esp-hal",
  "esp-println",
  "esp-rtos",
+ "pycontroller",
 ]
 
 [[package]]

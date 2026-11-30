@@ -20,3 +20,6 @@ esp-hal = { workspace = true }
 esp-rtos = { workspace = true }
 esp-bootloader-esp-idf = { workspace = true }
 esp-alloc = { workspace = true }
+
+# py controller bsp
+pycontroller = { path = "../../bsp/pycontroller" }
