@@ -122,3 +122,23 @@ impl<'d> PyController<'d> {
         report
     }
 }
+
+#[macro_export]
+macro_rules! pycontroller {
+    ($peripherals:ident) => {
+        $crate::PyController::new(
+            $peripherals.GPIO0,
+            $peripherals.GPIO1,
+            $peripherals.GPIO6,
+            $peripherals.GPIO9,
+            $peripherals.GPIO10,
+            $peripherals.GPIO11,
+            $peripherals.GPIO12,
+            $peripherals.GPIO13,
+            $peripherals.GPIO14,
+            $peripherals.GPIO15,
+            $peripherals.GPIO16,
+            $peripherals.GPIO21,
+        )
+    };
+}

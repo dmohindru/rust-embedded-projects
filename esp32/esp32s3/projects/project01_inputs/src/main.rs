@@ -13,10 +13,18 @@ use esp_hal::{
     timer::timg::TimerGroup,
 };
 use esp_rtos::start;
-use pycontroller::PyController;
+use pycontroller::pycontroller;
 
 extern crate alloc;
 esp_bootloader_esp_idf::esp_app_desc!();
+
+// for having timestamp in defmt logs
+defmt::timestamp!(
+    "{=u64:us}",
+    esp_hal::time::Instant::now()
+        .duration_since_epoch()
+        .as_micros()
+);
 
 #[esp_rtos::main]
 async fn main(_spawner: Spawner) {
@@ -28,38 +36,26 @@ async fn main(_spawner: Spawner) {
     let sw_interrupt = SoftwareInterruptControl::new(peripherals.SW_INTERRUPT);
     start(timg0.timer0, sw_interrupt.software_interrupt0);
     info!("Embassy initialized!");
-    // =========== Application ===============
-    let mut pycontroller = PyController::new(
-        peripherals.GPIO0,
-        peripherals.GPIO1,
-        peripherals.GPIO6,
-        peripherals.GPIO9,
-        peripherals.GPIO10,
-        peripherals.GPIO11,
-        peripherals.GPIO12,
-        peripherals.GPIO13,
-        peripherals.GPIO14,
-        peripherals.GPIO15,
-        peripherals.GPIO16,
-        peripherals.GPIO21,
-    );
+
+    let mut pycontroller = pycontroller!(peripherals);
 
     loop {
-        info!("----Input Report ----");
         let report = pycontroller.poll();
-        info!("a_btn: {}", report.buttons.a);
-        info!("b_btn: {}", report.buttons.b);
-        info!("x_btn: {}", report.buttons.x);
-        info!("y_btn: {}", report.buttons.y);
-        info!("up_btn: {}", report.buttons.up);
-        info!("down_btn: {}", report.buttons.down);
-        info!("left_btn: {}", report.buttons.left);
-        info!("right_btn: {}", report.buttons.right);
-        info!("joystick_left_btn: {}", report.buttons.joystick_left);
-        info!("joystick_right_btn: {}", report.buttons.joystick_right);
-        info!("start_btn: {}", report.buttons.start);
-        info!("back_btn: {}", &&report.buttons.back);
-        info!("----------------------");
+        info!(
+            "a: {} | b: {} | x: {} | y: {} | up: {} | down: {} | left: {} | right: {} | joy_left: {} | joy_right: {} | start: {} | back: {}",
+            report.buttons.a,
+            report.buttons.b,
+            report.buttons.x,
+            report.buttons.y,
+            report.buttons.up,
+            report.buttons.down,
+            report.buttons.left,
+            report.buttons.right,
+            report.buttons.joystick_left,
+            report.buttons.joystick_right,
+            report.buttons.start,
+            report.buttons.back,
+        );
         Timer::after_millis(500).await;
     }
 }
