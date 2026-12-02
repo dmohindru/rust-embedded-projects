@@ -41,6 +41,7 @@ async fn main(_spawner: Spawner) {
 
     loop {
         let report = pycontroller.poll();
+        info!("-----------------------------");
         info!(
             "a: {} | b: {} | x: {} | y: {} | up: {} | down: {} | left: {} | right: {} | joy_left: {} | joy_right: {} | start: {} | back: {}",
             report.buttons.a,
@@ -55,6 +56,10 @@ async fn main(_spawner: Spawner) {
             report.buttons.joystick_right,
             report.buttons.start,
             report.buttons.back,
+        );
+        info!(
+            "joy_left_x: {} | joy_left_y: {} | joy_right_x: {} | joy_right_y: {}",
+            report.left_stick.x, report.left_stick.y, report.right_stick.x, report.right_stick.y
         );
         Timer::after_millis(500).await;
     }

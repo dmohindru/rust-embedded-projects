@@ -1,7 +1,10 @@
 use esp_hal::{
+    Blocking,
+    analog::adc::{Adc, AdcConfig, AdcPin, Attenuation},
     gpio::{Input, InputConfig, Pull},
     peripherals::{
-        GPIO0, GPIO1, GPIO6, GPIO9, GPIO10, GPIO11, GPIO12, GPIO13, GPIO14, GPIO15, GPIO16, GPIO21,
+        ADC1, GPIO0, GPIO1, GPIO4, GPIO5, GPIO6, GPIO7, GPIO8, GPIO9, GPIO10, GPIO11, GPIO12,
+        GPIO13, GPIO14, GPIO15, GPIO16, GPIO21,
     },
 };
 #[derive(Debug, Clone, Copy, Default)]
@@ -30,8 +33,8 @@ pub struct Buttons {
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Joystick {
-    pub x: i16,
-    pub y: i16,
+    pub x: u16,
+    pub y: u16,
 }
 
 struct BtnInputs<'d> {
@@ -49,15 +52,29 @@ struct BtnInputs<'d> {
     back_btn: Input<'d>,
 }
 
+// struct JoyStickInput<'d> {
+//     x: AdcPin<Input<'d>, ADC1<'d>>,
+//     y: AdcPin<Input<'d>, ADC1<'d>>,
+// }
+
 pub struct PyController<'d> {
+    adc: Adc<'d, ADC1<'d>, Blocking>,
     btn_inputs: BtnInputs<'d>,
+    joystick_left_x: AdcPin<GPIO4<'d>, ADC1<'d>>,
+    joystick_left_y: AdcPin<GPIO5<'d>, ADC1<'d>>,
+    joystick_right_x: AdcPin<GPIO7<'d>, ADC1<'d>>,
+    joystick_right_y: AdcPin<GPIO8<'d>, ADC1<'d>>,
 }
 
 impl<'d> PyController<'d> {
     pub fn new(
         gpio0: GPIO0<'d>,
         gpio1: GPIO1<'d>,
+        gpio4: GPIO4<'d>,
+        gpio5: GPIO5<'d>,
         gpio6: GPIO6<'d>,
+        gpio7: GPIO7<'d>,
+        gpio8: GPIO8<'d>,
         gpio9: GPIO9<'d>,
         gpio10: GPIO10<'d>,
         gpio11: GPIO11<'d>,
@@ -67,7 +84,9 @@ impl<'d> PyController<'d> {
         gpio15: GPIO15<'d>,
         gpio16: GPIO16<'d>,
         gpio21: GPIO21<'d>,
+        adc1: ADC1<'d>,
     ) -> Self {
+        // Input buttons
         let input_button_config = InputConfig::default().with_pull(Pull::Up);
         let a_btn = Input::new(gpio16, input_button_config);
         let b_btn = Input::new(gpio21, input_button_config);
@@ -82,7 +101,20 @@ impl<'d> PyController<'d> {
         let start_btn = Input::new(gpio0, input_button_config);
         let back_btn = Input::new(gpio1, input_button_config);
 
+        // Joystick ADC pins
+        let mut adc_config = AdcConfig::new();
+        let joy_left_x = adc_config.enable_pin(gpio4, Attenuation::_2p5dB);
+        let joy_left_y = adc_config.enable_pin(gpio5, Attenuation::_2p5dB);
+        let joy_right_x = adc_config.enable_pin(gpio7, Attenuation::_2p5dB);
+        let joy_right_y = adc_config.enable_pin(gpio8, Attenuation::_2p5dB);
+        let adc = Adc::new(adc1, adc_config);
+
         Self {
+            adc: adc,
+            joystick_left_x: joy_left_x,
+            joystick_left_y: joy_left_y,
+            joystick_right_x: joy_right_x,
+            joystick_right_y: joy_right_y,
             btn_inputs: BtnInputs {
                 a_btn,
                 b_btn,
@@ -101,9 +133,19 @@ impl<'d> PyController<'d> {
     }
 
     pub fn poll(&mut self) -> ControllerReport {
+        let joy_left_x = nb::block!(self.adc.read_oneshot(&mut self.joystick_left_x)).unwrap();
+        let joy_left_y = nb::block!(self.adc.read_oneshot(&mut self.joystick_left_y)).unwrap();
+        let joy_right_x = nb::block!(self.adc.read_oneshot(&mut self.joystick_right_x)).unwrap();
+        let joy_right_y = nb::block!(self.adc.read_oneshot(&mut self.joystick_right_y)).unwrap();
         let report = ControllerReport {
-            left_stick: Joystick { x: 0, y: 0 },
-            right_stick: Joystick { x: 0, y: 0 },
+            left_stick: Joystick {
+                x: joy_left_x,
+                y: joy_left_y,
+            },
+            right_stick: Joystick {
+                x: joy_right_x,
+                y: joy_right_y,
+            },
             buttons: Buttons {
                 a: self.btn_inputs.a_btn.is_low(),
                 b: self.btn_inputs.b_btn.is_low(),
@@ -129,7 +171,11 @@ macro_rules! pycontroller {
         $crate::PyController::new(
             $peripherals.GPIO0,
             $peripherals.GPIO1,
+            $peripherals.GPIO4,
+            $peripherals.GPIO5,
             $peripherals.GPIO6,
+            $peripherals.GPIO7,
+            $peripherals.GPIO8,
             $peripherals.GPIO9,
             $peripherals.GPIO10,
             $peripherals.GPIO11,
@@ -139,6 +185,48 @@ macro_rules! pycontroller {
             $peripherals.GPIO15,
             $peripherals.GPIO16,
             $peripherals.GPIO21,
+            $peripherals.ADC1,
         )
     };
 }
+
+/*
+#![no_std]
+#![no_main]
+
+use embassy_executor::Spawner;
+use embassy_time::{Duration, Timer};
+use esp_backtrace as _;
+use esp_hal::{
+    analog::adc::{Adc, AdcConfig, Attenuation},
+    interrupt::software::SoftwareInterruptControl,
+    timer::timg::TimerGroup,
+};
+use esp_println::println;
+
+esp_bootloader_esp_idf::esp_app_desc!();
+
+#[esp_rtos::main]
+async fn main(_spawner: Spawner) {
+    let peripherals = esp_hal::init(esp_hal::Config::default());
+
+    // Initialize the Embassy async runtime via esp-rtos
+    let timg0 = TimerGroup::new(peripherals.TIMG0);
+    let sw_int = SoftwareInterruptControl::new(peripherals.SW_INTERRUPT);
+    esp_rtos::start(timg0.timer0, sw_int.software_interrupt0);
+
+    // Configure ADC1 on GPIO1 with 11dB attenuation (reads up to ~3.1V)
+    let mut adc1_config = AdcConfig::new();
+    let mut adc_pin = adc1_config.enable_pin(peripherals.GPIO1, Attenuation::_11dB);
+    let mut adc1 = Adc::new(peripherals.ADC1, adc1_config);
+
+    loop {
+        // Trigger a single 12-bit conversion (0 - 4095)
+        let raw_value: u16 = nb::block!(adc1.read_oneshot(&mut adc_pin)).unwrap();
+        println!("ADC1 GPIO1 raw reading: {}", raw_value);
+
+        Timer::after(Duration::from_millis(500)).await;
+    }
+}
+
+*/

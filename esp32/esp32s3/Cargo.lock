@@ -1345,10 +1345,8 @@ dependencies = [
 name = "pycontroller"
 version = "0.1.0"
 dependencies = [
- "esp-alloc",
- "esp-bootloader-esp-idf",
  "esp-hal",
- "esp-rtos",
+ "nb 1.1.0",
 ]
 
 [[package]]
