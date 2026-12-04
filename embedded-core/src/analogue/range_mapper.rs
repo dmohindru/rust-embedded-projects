@@ -10,8 +10,8 @@ pub struct OutputRange {
 }
 
 pub trait RangeMapper {
-    fn map(raw_input: u16) -> u16;
-    fn map_inverted(raw_input: u16) -> u16;
+    fn map_value(&self, raw_input: u16) -> u16;
+    fn map_value_inverted(&self, raw_input: u16) -> u16;
 }
 
 pub struct LinearRangeMapper {
@@ -29,11 +29,11 @@ impl LinearRangeMapper {
 }
 
 impl RangeMapper for LinearRangeMapper {
-    fn map(raw_input: u16) -> u16 {
+    fn map_value(&self, raw_input: u16) -> u16 {
         todo!()
     }
 
-    fn map_inverted(raw_input: u16) -> u16 {
+    fn map_value_inverted(&self, raw_input: u16) -> u16 {
         todo!()
     }
 }
@@ -42,48 +42,82 @@ impl RangeMapper for LinearRangeMapper {
 mod tests {
     use super::*;
 
+    const RAW_INPUTS: RawInputs = RawInputs {
+        low: 1000,
+        mid: 2000,
+        high: 3000,
+    };
+
+    const TARGET_RANGE: OutputRange = OutputRange {
+        low: 100,
+        high: 200,
+    };
+
     #[test]
-    fn should_map_least_raw_input_value_correctly() {
-        todo!()
+    fn should_map_min_raw_input_value_correctly() {
+        let mapper = get_linear_range_mapper();
+        let mapped_value = mapper.map_value(1000);
+        assert_eq!(100, mapped_value);
     }
 
     #[test]
     fn should_map_max_raw_input_value_correctly() {
-        todo!()
+        let mapper = get_linear_range_mapper();
+        let mapped_value = mapper.map_value(3000);
+        assert_eq!(200, mapped_value);
+    }
+
+    #[test]
+    fn should_map_mid_raw_input_values_correctly() {
+        let mapper = get_linear_range_mapper();
+        let mapped_value = mapper.map_value(2000);
+        assert_eq!(150, mapped_value);
     }
 
     #[test]
     fn should_map_in_between_raw_input_values_correctly() {
-        todo!()
+        let mapper = get_linear_range_mapper();
+        let mapped_value = mapper.map_value(1500);
+        assert_eq!(125, mapped_value);
+
+        let mapper = get_linear_range_mapper();
+        let mapped_value = mapper.map_value(2500);
+        assert_eq!(175, mapped_value);
     }
 
     #[test]
-    fn should_map_least_raw_input_value_inverted_correctly() {
-        todo!()
+    fn should_map_min_raw_input_value_inverted_correctly() {
+        let mapper = get_linear_range_mapper();
+        let mapped_value = mapper.map_value_inverted(1000);
+        assert_eq!(200, mapped_value);
     }
 
     #[test]
     fn should_map_max_raw_input_value_inverted_correctly() {
-        todo!()
+        let mapper = get_linear_range_mapper();
+        let mapped_value = mapper.map_value_inverted(3000);
+        assert_eq!(100, mapped_value);
+    }
+
+    #[test]
+    fn should_map_mid_raw_input_value_inverted_correctly() {
+        let mapper = get_linear_range_mapper();
+        let mapped_value = mapper.map_value_inverted(2000);
+        assert_eq!(150, mapped_value);
     }
 
     #[test]
     fn should_map_in_between_raw_input_values_inverted_correctly() {
-        todo!()
+        let mapper = get_linear_range_mapper();
+        let mapped_value = mapper.map_value_inverted(1500);
+        assert_eq!(175, mapped_value);
+
+        let mapper = get_linear_range_mapper();
+        let mapped_value = mapper.map_value_inverted(2500);
+        assert_eq!(125, mapped_value);
     }
 
     fn get_linear_range_mapper() -> LinearRangeMapper {
-        let raw_inputs: RawInputs = RawInputs {
-            low: 1000,
-            mid: 2000,
-            high: 3000,
-        };
-
-        let target_range: OutputRange = OutputRange { low: 0, high: 1024 };
-
-        LinearRangeMapper {
-            raw_inputs,
-            target_range,
-        }
+        LinearRangeMapper::new(RAW_INPUTS, TARGET_RANGE)
     }
 }
