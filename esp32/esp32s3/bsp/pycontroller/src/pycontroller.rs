@@ -103,10 +103,10 @@ impl<'d> PyController<'d> {
 
         // Joystick ADC pins
         let mut adc_config = AdcConfig::new();
-        let joy_left_x = adc_config.enable_pin(gpio4, Attenuation::_2p5dB);
-        let joy_left_y = adc_config.enable_pin(gpio5, Attenuation::_2p5dB);
-        let joy_right_x = adc_config.enable_pin(gpio7, Attenuation::_2p5dB);
-        let joy_right_y = adc_config.enable_pin(gpio8, Attenuation::_2p5dB);
+        let joy_left_x = adc_config.enable_pin(gpio4, Attenuation::_11dB);
+        let joy_left_y = adc_config.enable_pin(gpio5, Attenuation::_11dB);
+        let joy_right_x = adc_config.enable_pin(gpio7, Attenuation::_11dB);
+        let joy_right_y = adc_config.enable_pin(gpio8, Attenuation::_11dB);
         let adc = Adc::new(adc1, adc_config);
 
         Self {
