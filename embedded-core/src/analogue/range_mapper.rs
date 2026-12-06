@@ -30,11 +30,27 @@ impl LinearRangeMapper {
 
 impl RangeMapper for LinearRangeMapper {
     fn map_value(&self, raw_input: u16) -> u16 {
-        todo!()
+        let target_low = self.target_range.low as u32;
+        let target_high = self.target_range.high as u32;
+        let target_mid = (target_low + target_high) / 2;
+        let raw_input_mid = self.raw_inputs.mid as u32;
+        let raw_input_min = self.raw_inputs.low as u32;
+        let raw_input_max = self.raw_inputs.high as u32;
+        let result = if raw_input < self.raw_inputs.mid {
+            target_low
+                + (raw_input as u32 - raw_input_min) * (target_mid - target_low)
+                    / (raw_input_mid - raw_input_min)
+        } else {
+            target_mid
+                + (raw_input as u32 - raw_input_mid) * (target_high - target_mid)
+                    / (raw_input_max - raw_input_mid)
+        };
+        let result = result as u16;
+        result.clamp(self.target_range.low, self.target_range.high) as u16
     }
 
     fn map_value_inverted(&self, raw_input: u16) -> u16 {
-        todo!()
+        self.target_range.high - self.map_value(raw_input) + self.target_range.low
     }
 }
 
