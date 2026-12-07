@@ -1,4 +1,5 @@
 #![cfg_attr(not(test), no_std)]
+pub mod analogue;
 pub mod cursor;
 pub mod display;
 pub mod display_driver;

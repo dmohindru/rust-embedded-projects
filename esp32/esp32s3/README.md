@@ -40,3 +40,16 @@ espflash board-info
 
 - Basically hold the boot button
 - Then restart the board
+
+# Documentation
+
+- **[01Studio pyController](https://github.com/01studio-lab/pyController)**
+
+# Projects
+
+- **[Project 0](./projects/project00_hello_world/README.md)**: A typical hello world project
+- **[Project 1](./projects/project01_inputs/README.md)**: Demo of reading input data from 01Studio pyController and usage of [bsp](./bsp/README.md) crate
+
+# Future Ideas
+
+- usage of two cores on esp32s3
