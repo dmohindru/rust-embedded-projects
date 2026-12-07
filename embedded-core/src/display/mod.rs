@@ -1,3 +1,4 @@
+pub mod display_manager;
 /// Async presentation of the framebuffer.
 ///
 /// Futures are intentionally not required to implement `Send`,
