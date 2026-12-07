@@ -7,6 +7,9 @@ use esp_hal::{
         GPIO13, GPIO14, GPIO15, GPIO16, GPIO21,
     },
 };
+
+use embedded_core::analogue::{LinearRangeMapper, OutputRange, RangeMapper, RawInputs};
+
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ControllerReport {
     pub buttons: Buttons,
@@ -52,11 +55,6 @@ struct BtnInputs<'d> {
     back_btn: Input<'d>,
 }
 
-// struct JoyStickInput<'d> {
-//     x: AdcPin<Input<'d>, ADC1<'d>>,
-//     y: AdcPin<Input<'d>, ADC1<'d>>,
-// }
-
 pub struct PyController<'d> {
     adc: Adc<'d, ADC1<'d>, Blocking>,
     btn_inputs: BtnInputs<'d>,
@@ -64,6 +62,10 @@ pub struct PyController<'d> {
     joystick_left_y: AdcPin<GPIO5<'d>, ADC1<'d>>,
     joystick_right_x: AdcPin<GPIO7<'d>, ADC1<'d>>,
     joystick_right_y: AdcPin<GPIO8<'d>, ADC1<'d>>,
+    joystick_left_x_mapper: LinearRangeMapper,
+    joystick_left_y_mapper: LinearRangeMapper,
+    joystick_right_x_mapper: LinearRangeMapper,
+    joystick_right_y_mapper: LinearRangeMapper,
 }
 
 impl<'d> PyController<'d> {
@@ -109,6 +111,43 @@ impl<'d> PyController<'d> {
         let joy_right_y = adc_config.enable_pin(gpio8, Attenuation::_11dB);
         let adc = Adc::new(adc1, adc_config);
 
+        // Mappers
+        let joystick_left_x_mapper = LinearRangeMapper::new(
+            RawInputs {
+                low: 1965,
+                mid: 2460,
+                high: 2990,
+            },
+            OutputRange { low: 0, high: 1024 },
+        );
+
+        let joystick_left_y_mapper = LinearRangeMapper::new(
+            RawInputs {
+                low: 1960,
+                mid: 2450,
+                high: 2910,
+            },
+            OutputRange { low: 0, high: 1024 },
+        );
+
+        let joystick_right_x_mapper = LinearRangeMapper::new(
+            RawInputs {
+                low: 1965,
+                mid: 2420,
+                high: 2900,
+            },
+            OutputRange { low: 0, high: 1024 },
+        );
+
+        let joystick_right_y_mapper = LinearRangeMapper::new(
+            RawInputs {
+                low: 1965,
+                mid: 2430,
+                high: 2840,
+            },
+            OutputRange { low: 0, high: 1024 },
+        );
+
         Self {
             adc: adc,
             joystick_left_x: joy_left_x,
@@ -129,6 +168,10 @@ impl<'d> PyController<'d> {
                 start_btn,
                 back_btn,
             },
+            joystick_left_x_mapper,
+            joystick_left_y_mapper,
+            joystick_right_x_mapper,
+            joystick_right_y_mapper,
         }
     }
 
@@ -139,12 +182,12 @@ impl<'d> PyController<'d> {
         let joy_right_y = nb::block!(self.adc.read_oneshot(&mut self.joystick_right_y)).unwrap();
         let report = ControllerReport {
             left_stick: Joystick {
-                x: joy_left_x,
-                y: joy_left_y,
+                x: self.joystick_left_x_mapper.map_value(joy_left_x),
+                y: self.joystick_left_y_mapper.map_value_inverted(joy_left_y),
             },
             right_stick: Joystick {
-                x: joy_right_x,
-                y: joy_right_y,
+                x: self.joystick_right_x_mapper.map_value(joy_right_x),
+                y: self.joystick_right_y_mapper.map_value_inverted(joy_right_y),
             },
             buttons: Buttons {
                 a: self.btn_inputs.a_btn.is_low(),
