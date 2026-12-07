@@ -15,9 +15,99 @@ display.flush().await?;
 
 /*
 ====== Logic =======
-1. Display manager owns frame buffer (generic size)
-2. Application layer will write frame data to the display manager
-3. One writing frame data display manager will update its frame buffer AND also identity dirty regions
-and build the list of rectangles to be sent to display device
-4. Flush ops will read the buffer data to scratch buffer and send command to display driver
+- Owns framebuffer.
+- Implements embedded-graphics::DrawTarget.
+- Tracks dirty regions.
+- Extracts compact pixel data.
+- Decides which updates to send.
+- Calls the hardware driver using scratch buffer.
+*/
+
+/*
+pub struct DisplayManager<D, const W: usize, const H: usize> {
+    driver: D,
+    framebuffer: FrameBuffer,
+    dirty_regions: DirtyRegionTracker,
+}
+*/
+
+/*
+5. How should moving objects work?
+One important detail: the display manager should not automatically assume that an old sprite needs to be erased.
+The application owns that decision.
+For example:
+
+// Restore the old sprite position.
+Rectangle::new(old_position, sprite_size)
+    .into_styled(PrimitiveStyle::with_fill(BACKGROUND))
+    .draw(&mut display)?;
+
+// Draw the sprite at its new position.
+sprite.draw(&mut display)?;
+
+display.flush().await?;
+*/
+
+/*
+6. Proposed public API
+draw_iter()	Provided through DrawTarget
+size()	Provided through OriginDimensions
+flush()	Transfer pending framebuffer changes
+clear()	Clear framebuffer and mark the screen dirty
+*/
+
+/*
+7. Final module structure
+display/
+├── mod.rs
+├── manager.rs
+├── interface.rs
+├── framebuffer.rs
+├── dirty_region.rs
+├── region_extractor.rs
+└── error.rs
+
+st7735_driver/
+├── v1/
+└── v2/
+
+ili9341_driver/
+└── ...
+Module	Responsibility
+manager.rs --	Public API, DrawTarget and flush
+framebuffer.rs --	Pixel storage and pixel access
+dirty_region.rs --	Track modified regions
+region_extractor.rs --	Extract compact rectangular data
+error.rs --	Display manager errors
+
+*/
+
+/*
+Abstraction between Application and Display manager
+- OriginDimensions
+- DrawTarget
+*/
+
+/*
+Abstraction between Display manager and Display driver
+pub trait DisplayInterface {
+    type Error;
+
+    async fn update_rect(
+        &mut self,
+        x: u16,
+        y: u16,
+        width: u16,
+        height: u16,
+        data: &[u8],
+    ) -> Result<(), Self::Error>;
+}
+*/
+
+/*
+Final Design
+Boundary	Abstraction
+Application → Display Manager	embedded-graphics::DrawTarget
+Display Manager → Driver	DisplayInterface
+Driver → Hardware	SPI / GPIO / Embassy
 */
