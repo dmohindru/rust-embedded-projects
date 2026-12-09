@@ -97,6 +97,9 @@ Display Manager → Driver	DisplayInterface
 Driver → Hardware	SPI / GPIO / Embassy
 */
 
+#[cfg(test)]
+use core::fmt;
+
 use crate::display::Present;
 use crate::display_driver::frame_buffer::FrameBufferInterface;
 use embedded_graphics::{
@@ -170,15 +173,80 @@ impl<D: Present, FB: FrameBufferInterface> OriginDimensions for DisplayManager<D
 */
 
 #[cfg(test)]
+struct MockFrameBuffer<const H: usize, const W: usize>;
+
+#[cfg(test)]
+impl<const H: usize, const W: usize> FrameBufferInterface for MockFrameBuffer<H, W> {
+    type Color = embedded_graphics::pixelcolor::BinaryColor;
+    const HEIGHT: usize = H;
+    const WIDTH: usize = W;
+
+    fn set_pixel(&mut self, _x: usize, _y: usize, _color: Self::Color) {
+        todo!()
+    }
+
+    fn clear_frame_data(&mut self) {
+        todo!()
+    }
+
+    fn frame_data(&self) -> &[u8] {
+        todo!()
+    }
+}
+
+#[cfg(test)]
+struct FakeDevice;
+
+#[cfg(test)]
+#[derive(Debug, PartialEq, Eq)]
+struct DeviceError;
+
+#[cfg(test)]
+impl fmt::Display for DeviceError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        todo!()
+    }
+}
+#[cfg(test)]
+impl core::error::Error for DeviceError {}
+
+#[cfg(test)]
+impl Present for FakeDevice {
+    type PresentError = DeviceError;
+
+    async fn present(&mut self) -> Result<(), Self::PresentError> {
+        todo!()
+    }
+
+    async fn update_rect(
+        &mut self,
+        x: u16,
+        y: u16,
+        width: u16,
+        height: u16,
+        data: &[u8],
+    ) -> Result<(), Self::PresentError> {
+        todo!()
+    }
+}
+#[cfg(test)]
 mod tests {
 
-    #[test]
-    #[should_panic]
-    fn should_panic_if_frame_buffer_width_is_greater_allowed_dirty_region_columns() {}
+    use super::*;
 
     #[test]
     #[should_panic]
-    fn should_panic_if_frame_buffer_height_is_greater_allowed_dirty_region_rows() {}
+    fn should_panic_if_frame_buffer_width_is_greater_allowed_dirty_region_columns() {
+        let invalid_frame_buffer = MockFrameBuffer::<1000, 100>;
+        let _display_manager = DisplayManager::new(FakeDevice, invalid_frame_buffer);
+    }
+
+    #[test]
+    #[should_panic]
+    fn should_panic_if_frame_buffer_height_is_greater_allowed_dirty_region_rows() {
+        let invalid_frame_buffer = MockFrameBuffer::<100, 1000>;
+        let _display_manager = DisplayManager::new(FakeDevice, invalid_frame_buffer);
+    }
 
     #[test]
     fn should_create_display_manager_with_fields_initialized_properly() {
