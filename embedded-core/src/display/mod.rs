@@ -1,4 +1,4 @@
-pub mod display_manager;
+pub mod manager;
 /// Async presentation of the framebuffer.
 ///
 /// Futures are intentionally not required to implement `Send`,
@@ -9,4 +9,13 @@ pub trait Present {
     type PresentError;
 
     async fn present(&mut self) -> Result<(), Self::PresentError>;
+
+    async fn update_rect(
+        &mut self,
+        x: u16,
+        y: u16,
+        width: u16,
+        height: u16,
+        data: &[u8],
+    ) -> Result<(), Self::PresentError>;
 }

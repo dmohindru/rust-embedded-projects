@@ -8,14 +8,12 @@ pub use pixel_layout::{PixelLayout, Rgb565PixelLayout, Ssd1306PixelLayout};
 
 pub trait FrameBufferInterface {
     type Color: PixelColor;
+    const WIDTH: usize;
+    const HEIGHT: usize;
 
     fn set_pixel(&mut self, x: usize, y: usize, color: Self::Color);
 
     fn frame_data(&self) -> &[u8];
 
     fn clear_frame_data(&mut self);
-
-    fn width(&self) -> usize;
-
-    fn height(&self) -> usize;
 }

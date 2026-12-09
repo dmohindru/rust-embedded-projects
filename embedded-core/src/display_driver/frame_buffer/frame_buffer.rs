@@ -50,6 +50,8 @@ where
     P: PixelFormat,
 {
     type Color = P::Color;
+    const WIDTH: usize = WIDTH;
+    const HEIGHT: usize = HEIGHT;
 
     fn set_pixel(&mut self, x: usize, y: usize, color: Self::Color) {
         FrameBuffer::set_pixel(self, x, y, color);
@@ -63,11 +65,11 @@ where
         FrameBuffer::clear_frame_data(self);
     }
 
-    fn width(&self) -> usize {
-        WIDTH
-    }
+    // fn width(&self) -> usize {
+    //     WIDTH
+    // }
 
-    fn height(&self) -> usize {
-        HEIGHT
-    }
+    // fn height(&self) -> usize {
+    //     HEIGHT
+    // }
 }
