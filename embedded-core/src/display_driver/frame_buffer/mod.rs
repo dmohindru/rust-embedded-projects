@@ -10,6 +10,7 @@ pub trait FrameBufferInterface {
     type Color: PixelColor;
     const WIDTH: usize;
     const HEIGHT: usize;
+    const STRIDE: usize;
 
     fn set_pixel(&mut self, x: usize, y: usize, color: Self::Color);
 

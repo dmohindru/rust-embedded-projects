@@ -1,8 +1,14 @@
 use crate::display_driver::frame_buffer::{FrameBufferInterface, PixelFormat, PixelLayout};
 use core::marker::PhantomData;
 
-pub struct FrameBuffer<const WIDTH: usize, const HEIGHT: usize, const BYTES: usize, L, P>
-where
+pub struct FrameBuffer<
+    const WIDTH: usize,
+    const HEIGHT: usize,
+    const BYTES: usize,
+    const STRIDE: usize,
+    L,
+    P,
+> where
     L: PixelLayout,
     P: PixelFormat,
 {
@@ -10,8 +16,8 @@ where
     _marker: PhantomData<(L, P)>,
 }
 
-impl<const WIDTH: usize, const HEIGHT: usize, const BYTES: usize, L, P>
-    FrameBuffer<WIDTH, HEIGHT, BYTES, L, P>
+impl<const WIDTH: usize, const HEIGHT: usize, const BYTES: usize, const STRIDE: usize, L, P>
+    FrameBuffer<WIDTH, HEIGHT, BYTES, STRIDE, L, P>
 where
     L: PixelLayout,
     P: PixelFormat,
@@ -43,8 +49,8 @@ where
     }
 }
 
-impl<const WIDTH: usize, const HEIGHT: usize, const BYTES: usize, L, P> FrameBufferInterface
-    for FrameBuffer<WIDTH, HEIGHT, BYTES, L, P>
+impl<const WIDTH: usize, const HEIGHT: usize, const BYTES: usize, const STRIDE: usize, L, P>
+    FrameBufferInterface for FrameBuffer<WIDTH, HEIGHT, BYTES, STRIDE, L, P>
 where
     L: PixelLayout,
     P: PixelFormat,
@@ -52,6 +58,7 @@ where
     type Color = P::Color;
     const WIDTH: usize = WIDTH;
     const HEIGHT: usize = HEIGHT;
+    const STRIDE: usize = STRIDE;
 
     fn set_pixel(&mut self, x: usize, y: usize, color: Self::Color) {
         FrameBuffer::set_pixel(self, x, y, color);
