@@ -181,7 +181,9 @@ impl<D: Present, FB: FrameBufferInterface> OriginDimensions for DisplayManager<D
 mod tests {
 
     use super::*;
-    use embedded_graphics::{geometry::Point, pixelcolor::BinaryColor, Drawable, Pixel};
+    use embedded_graphics::{
+        geometry::Point, mock_display::MockDisplay, pixelcolor::BinaryColor, Drawable, Pixel,
+    };
 
     const MOCK_DISPLAY_WIDTH: usize = 96;
     const MOCK_DISPLAY_HEIGHT: usize = 96;
@@ -213,8 +215,86 @@ mod tests {
 
         let mock_display_device = MockDevice::new();
         let mut display_manager = DisplayManager::new(mock_display_device, mock_framebuffer);
-        let point = Pixel(Point::new(4, 0), BinaryColor::On);
-        let result = point.draw(&mut display_manager);
+
+        // Set bits
+        draw_pixel(0, 0, BinaryColor::On, &mut display_manager);
+        draw_pixel(
+            MOCK_DISPLAY_WIDTH - 1,
+            0,
+            BinaryColor::On,
+            &mut display_manager,
+        );
+        draw_pixel(
+            0,
+            MOCK_DISPLAY_HEIGHT - 1,
+            BinaryColor::On,
+            &mut display_manager,
+        );
+        draw_pixel(
+            MOCK_DISPLAY_WIDTH - 1,
+            MOCK_DISPLAY_HEIGHT - 1,
+            BinaryColor::On,
+            &mut display_manager,
+        );
+
+        // assert relevant bit are set
+        let byte = display_manager.frame_buffer.frame_data[0].clone();
+        assert_eq!(0x01, byte);
+        let byte = display_manager.frame_buffer.frame_data[11].clone();
+        assert_eq!(0x80, byte);
+        let byte = display_manager.frame_buffer.frame_data[1140].clone();
+        assert_eq!(0x01, byte);
+        let byte = display_manager.frame_buffer.frame_data[1151].clone();
+        assert_eq!(0x80, byte);
+
+        // Clear bits
+        draw_pixel(0, 0, BinaryColor::Off, &mut display_manager);
+        draw_pixel(
+            MOCK_DISPLAY_WIDTH - 1,
+            0,
+            BinaryColor::Off,
+            &mut display_manager,
+        );
+        draw_pixel(
+            0,
+            MOCK_DISPLAY_HEIGHT - 1,
+            BinaryColor::Off,
+            &mut display_manager,
+        );
+        draw_pixel(
+            MOCK_DISPLAY_WIDTH - 1,
+            MOCK_DISPLAY_HEIGHT - 1,
+            BinaryColor::Off,
+            &mut display_manager,
+        );
+
+        // assert relevant bit are set
+        let byte = display_manager.frame_buffer.frame_data[0].clone();
+        assert_eq!(0x00, byte);
+        let byte = display_manager.frame_buffer.frame_data[11].clone();
+        assert_eq!(0x00, byte);
+        let byte = display_manager.frame_buffer.frame_data[1140].clone();
+        assert_eq!(0x00, byte);
+        let byte = display_manager.frame_buffer.frame_data[1151].clone();
+        assert_eq!(0x00, byte);
+    }
+
+    fn draw_pixel(
+        x: usize,
+        y: usize,
+        color: BinaryColor,
+        display_manager: &mut DisplayManager<
+            MockDevice,
+            MockFrameBuffer<
+                MOCK_DISPLAY_HEIGHT,
+                MOCK_DISPLAY_WIDTH,
+                MOCK_DISPLAY_BYTES,
+                MOCK_DISPLAY_STRIDE,
+            >,
+        >,
+    ) {
+        let point = Pixel(Point::new(x as i32, y as i32), color);
+        let result = point.draw(display_manager);
         match result {
             Ok(_) => {}
             Err(_) => panic!("Draw ops failed"),
