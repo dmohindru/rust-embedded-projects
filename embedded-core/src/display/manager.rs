@@ -147,7 +147,12 @@ impl<D: Present, FB: FrameBufferInterface> DrawTarget for DisplayManager<D, FB> 
     where
         I: IntoIterator<Item = Pixel<Self::Color>>,
     {
-        todo!()
+        for Pixel(coord, color) in pixels {
+            let x = coord.x as usize;
+            let y = coord.y as usize;
+            self.frame_buffer.set_pixel(x, y, color);
+        }
+        Ok(())
     }
 }
 
@@ -176,24 +181,44 @@ impl<D: Present, FB: FrameBufferInterface> OriginDimensions for DisplayManager<D
 mod tests {
 
     use super::*;
+    use embedded_graphics::{geometry::Point, pixelcolor::BinaryColor, Drawable, Pixel};
+
+    const MOCK_DISPLAY_WIDTH: usize = 96;
+    const MOCK_DISPLAY_HEIGHT: usize = 96;
+    const MOCK_DISPLAY_BYTES: usize = 1152;
+    const MOCK_DISPLAY_STRIDE: usize = 12;
 
     #[test]
     #[should_panic]
     fn should_panic_if_frame_buffer_width_is_greater_allowed_dirty_region_columns() {
         let invalid_frame_buffer = MockFrameBuffer::<1000, 100, 0, 0>::new();
-        let _display_manager = DisplayManager::new(FakeDevice, invalid_frame_buffer);
+        let _display_manager = DisplayManager::new(MockDevice::new(), invalid_frame_buffer);
     }
 
     #[test]
     #[should_panic]
     fn should_panic_if_frame_buffer_height_is_greater_allowed_dirty_region_rows() {
         let invalid_frame_buffer = MockFrameBuffer::<100, 1000, 0, 0>::new();
-        let _display_manager = DisplayManager::new(FakeDevice, invalid_frame_buffer);
+        let _display_manager = DisplayManager::new(MockDevice::new(), invalid_frame_buffer);
     }
 
     #[test]
     fn should_create_display_manager_with_fields_initialized_properly() {
-        todo!()
+        let mock_framebuffer = MockFrameBuffer::<
+            MOCK_DISPLAY_HEIGHT,
+            MOCK_DISPLAY_WIDTH,
+            MOCK_DISPLAY_BYTES,
+            MOCK_DISPLAY_STRIDE,
+        >::new();
+
+        let mock_display_device = MockDevice::new();
+        let mut display_manager = DisplayManager::new(mock_display_device, mock_framebuffer);
+        let point = Pixel(Point::new(4, 0), BinaryColor::On);
+        let result = point.draw(&mut display_manager);
+        match result {
+            Ok(_) => {}
+            Err(_) => panic!("Draw ops failed"),
+        }
     }
 
     // MockFrameBuffer
@@ -219,16 +244,25 @@ mod tests {
         const WIDTH: usize = W;
         const STRIDE: usize = STRIDE;
 
-        fn set_pixel(&mut self, _x: usize, _y: usize, _color: Self::Color) {
-            todo!()
+        fn set_pixel(&mut self, x: usize, y: usize, color: Self::Color) {
+            let pixel_index = (STRIDE * y) + x / 8;
+            let target_byte: &mut u8 = &mut self.frame_data[pixel_index];
+            let target_bit = x % 8;
+            let target_bit_value: u8 = if color.is_on() { 1 } else { 0 };
+            let inverted_bit_mask: u8 = !(1 << target_bit);
+            let bit_mask = target_bit_value << target_bit;
+            // Clear target bit
+            *target_byte &= inverted_bit_mask;
+            // Set target set
+            *target_byte |= bit_mask;
         }
 
         fn clear_frame_data(&mut self) {
-            todo!()
+            self.frame_data = [0; BYTES];
         }
 
         fn frame_data(&self) -> &[u8] {
-            todo!()
+            &self.frame_data
         }
     }
 
@@ -243,9 +277,15 @@ mod tests {
     }
     impl core::error::Error for DeviceError {}
 
-    struct FakeDevice;
+    struct MockDevice {}
 
-    impl Present for FakeDevice {
+    impl MockDevice {
+        fn new() -> Self {
+            Self {}
+        }
+    }
+
+    impl Present for MockDevice {
         type PresentError = DeviceError;
 
         async fn present(&mut self) -> Result<(), Self::PresentError> {
