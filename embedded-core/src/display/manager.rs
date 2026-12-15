@@ -144,6 +144,10 @@ impl<D: Present, FB: FrameBufferInterface> DisplayManager<D, FB> {
         let byte_value = &mut self.dirty_regions[byte];
         *byte_value = *byte_value | (1 << bit);
     }
+
+    fn reset_dirty_regions(&mut self) {
+        self.dirty_regions = [0; MAX_DIRTY_ROWS];
+    }
 }
 
 impl<D: Present, FB: FrameBufferInterface> DrawTarget for DisplayManager<D, FB> {
