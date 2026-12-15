@@ -137,6 +137,13 @@ impl<D: Present, FB: FrameBufferInterface> DisplayManager<D, FB> {
             dirty_regions: [0; MAX_DIRTY_ROWS],
         }
     }
+
+    fn set_region_dirty(&mut self, x: usize, y: usize) {
+        let byte = y / DIRTY_REGION_H;
+        let bit = x / DIRTY_REGION_W;
+        let byte_value = &mut self.dirty_regions[byte];
+        *byte_value = *byte_value | (1 << bit);
+    }
 }
 
 impl<D: Present, FB: FrameBufferInterface> DrawTarget for DisplayManager<D, FB> {
@@ -151,6 +158,7 @@ impl<D: Present, FB: FrameBufferInterface> DrawTarget for DisplayManager<D, FB> 
             let x = coord.x as usize;
             let y = coord.y as usize;
             self.frame_buffer.set_pixel(x, y, color);
+            self.set_region_dirty(x, y);
         }
         Ok(())
     }
@@ -182,13 +190,23 @@ mod tests {
 
     use super::*;
     use embedded_graphics::{
-        geometry::Point, mock_display::MockDisplay, pixelcolor::BinaryColor, Drawable, Pixel,
+        geometry::Point,
+        pixelcolor::BinaryColor,
+        primitives::{Primitive, PrimitiveStyleBuilder, Rectangle},
+        Drawable, Pixel,
     };
 
     const MOCK_DISPLAY_WIDTH: usize = 96;
     const MOCK_DISPLAY_HEIGHT: usize = 96;
     const MOCK_DISPLAY_BYTES: usize = 1152;
     const MOCK_DISPLAY_STRIDE: usize = 12;
+
+    type MockFrameBufferType = MockFrameBuffer<
+        MOCK_DISPLAY_HEIGHT,
+        MOCK_DISPLAY_WIDTH,
+        MOCK_DISPLAY_BYTES,
+        MOCK_DISPLAY_STRIDE,
+    >;
 
     #[test]
     #[should_panic]
@@ -206,15 +224,7 @@ mod tests {
 
     #[test]
     fn should_create_display_manager_with_fields_initialized_properly() {
-        let mock_framebuffer = MockFrameBuffer::<
-            MOCK_DISPLAY_HEIGHT,
-            MOCK_DISPLAY_WIDTH,
-            MOCK_DISPLAY_BYTES,
-            MOCK_DISPLAY_STRIDE,
-        >::new();
-
-        let mock_display_device = MockDevice::new();
-        let mut display_manager = DisplayManager::new(mock_display_device, mock_framebuffer);
+        let mut display_manager = get_display_manager();
 
         // Set bits
         draw_pixel(0, 0, BinaryColor::On, &mut display_manager);
@@ -279,19 +289,33 @@ mod tests {
         assert_eq!(0x00, byte);
     }
 
+    #[test]
+    fn should_mark_dirty_regions_for_any_framebuffer_update_ops() {
+        let mut display_manager = get_display_manager();
+        draw_square(0, 0, 10, BinaryColor::On, &mut display_manager);
+        draw_square(85, 0, 10, BinaryColor::On, &mut display_manager);
+        draw_square(0, 85, 10, BinaryColor::On, &mut display_manager);
+        draw_square(85, 85, 10, BinaryColor::On, &mut display_manager);
+
+        // Dirty Region bytes
+        let byte = display_manager.dirty_regions[0];
+        assert_eq!(0xC03, byte);
+
+        let byte = display_manager.dirty_regions[1];
+        assert_eq!(0xC03, byte);
+
+        let byte = display_manager.dirty_regions[10];
+        assert_eq!(0xC03, byte);
+
+        let byte = display_manager.dirty_regions[11];
+        assert_eq!(0xC03, byte);
+    }
+
     fn draw_pixel(
         x: usize,
         y: usize,
         color: BinaryColor,
-        display_manager: &mut DisplayManager<
-            MockDevice,
-            MockFrameBuffer<
-                MOCK_DISPLAY_HEIGHT,
-                MOCK_DISPLAY_WIDTH,
-                MOCK_DISPLAY_BYTES,
-                MOCK_DISPLAY_STRIDE,
-            >,
-        >,
+        display_manager: &mut DisplayManager<MockDevice, MockFrameBufferType>,
     ) {
         let point = Pixel(Point::new(x as i32, y as i32), color);
         let result = point.draw(display_manager);
@@ -301,6 +325,36 @@ mod tests {
         }
     }
 
+    fn draw_square(
+        x: usize,
+        y: usize,
+        width: usize,
+        color: BinaryColor,
+        display_manager: &mut DisplayManager<MockDevice, MockFrameBufferType>,
+    ) {
+        let style = PrimitiveStyleBuilder::new().fill_color(color).build();
+        let point = Point::new(x as i32, y as i32);
+        let size = Size::new(width as u32, width as u32);
+        let result = Rectangle::new(point, size)
+            .into_styled(style)
+            .draw(display_manager);
+        match result {
+            Ok(_) => {}
+            Err(_) => panic!("Draw Square ops failed"),
+        }
+    }
+
+    fn get_display_manager() -> DisplayManager<MockDevice, MockFrameBufferType> {
+        let mock_framebuffer = MockFrameBuffer::<
+            MOCK_DISPLAY_HEIGHT,
+            MOCK_DISPLAY_WIDTH,
+            MOCK_DISPLAY_BYTES,
+            MOCK_DISPLAY_STRIDE,
+        >::new();
+
+        let mock_display_device = MockDevice::new();
+        DisplayManager::new(mock_display_device, mock_framebuffer)
+    }
     // MockFrameBuffer
     struct MockFrameBuffer<const H: usize, const W: usize, const BYTES: usize, const STRIDE: usize> {
         frame_data: [u8; BYTES],
