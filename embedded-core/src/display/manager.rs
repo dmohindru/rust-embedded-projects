@@ -112,9 +112,9 @@ const DIRTY_REGION_W: usize = 8;
 const DIRTY_REGION_H: usize = 8;
 const MAX_DIRTY_ROWS: usize = 64;
 
-const fn div_ceil(value: usize, divisor: usize) -> usize {
-    (value + divisor - 1) / divisor
-}
+// const fn div_ceil(value: usize, divisor: usize) -> usize {
+//     (value + divisor - 1) / divisor
+// }
 
 pub struct DisplayManager<D: Present, FB: FrameBufferInterface> {
     device: D,
@@ -171,6 +171,26 @@ impl<D: Present, FB: FrameBufferInterface> DrawTarget for DisplayManager<D, FB> 
 impl<D: Present, FB: FrameBufferInterface> OriginDimensions for DisplayManager<D, FB> {
     fn size(&self) -> Size {
         Size::new(FB::WIDTH as u32, FB::HEIGHT as u32)
+    }
+}
+
+impl<D: Present, FB: FrameBufferInterface> Present for DisplayManager<D, FB> {
+    type PresentError = D::PresentError;
+
+    async fn present(&mut self) -> Result<(), Self::PresentError> {
+        //self.device.present().await?;
+        todo!()
+    }
+
+    async fn update_rect(
+        &mut self,
+        x: u16,
+        y: u16,
+        width: u16,
+        height: u16,
+        data: &[u8],
+    ) -> Result<(), Self::PresentError> {
+        todo!()
     }
 }
 
