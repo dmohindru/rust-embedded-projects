@@ -335,6 +335,59 @@ mod tests {
         assert_eq!(0xC03, byte);
     }
 
+    #[tokio::test]
+    async fn should_send_right_dirty_region_with_data_to_display_device() {
+        let mut display_manager = get_display_manager();
+
+        draw_square(0, 0, 10, BinaryColor::On, &mut display_manager);
+        draw_square(85, 85, 10, BinaryColor::On, &mut display_manager);
+
+        display_manager.present().await.unwrap();
+
+        // Check for dirty region and data
+        let mut dirty_region = display_manager.device.arguments;
+
+        // Check for number of dirty regions
+        assert_eq!(8, dirty_region.len());
+
+        // First Dirty region
+        let region = dirty_region.pop().unwrap();
+        assert_eq!(0, region.x);
+        assert_eq!(0, region.y);
+        assert_eq!(DIRTY_REGION_W, region.width);
+        assert_eq!(DIRTY_REGION_H, region.height);
+        assert_eq!(
+            vec![0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF],
+            region.data
+        );
+
+        // Second Dirty region
+        let region = dirty_region.pop().unwrap();
+        assert_eq!(8, region.x);
+        assert_eq!(0, region.y);
+        assert_eq!(DIRTY_REGION_W, region.width);
+        assert_eq!(DIRTY_REGION_H, region.height);
+        assert_eq!(
+            vec![0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03],
+            region.data
+        );
+
+        // Third Dirty region
+
+        // Forth Dirty Region
+
+        // Fifth Dirty Region
+
+        // Sixth Dirty Region
+
+        // Seventh Dirty Region
+
+        // Eighth Dirty Region
+
+        // Assert dirty region in display manger is marked clean
+        assert_eq!([0; MAX_DIRTY_ROWS], display_manager.dirty_regions);
+    }
+
     fn draw_pixel(
         x: usize,
         y: usize,
@@ -425,26 +478,35 @@ mod tests {
     }
 
     // Mock Device
-    #[derive(Debug, PartialEq, Eq)]
-    struct DeviceError;
+    // #[derive(Debug, PartialEq, Eq)]
+    // struct DeviceError;
 
-    impl fmt::Display for DeviceError {
-        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            todo!()
-        }
+    // impl fmt::Display for DeviceError {
+    //     fn fmt(&self, _f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    //         todo!()
+    //     }
+    // }
+    // impl core::error::Error for DeviceError {}
+
+    struct MockDeviceArguments {
+        x: usize,
+        y: usize,
+        width: usize,
+        height: usize,
+        data: Vec<u8>,
     }
-    impl core::error::Error for DeviceError {}
-
-    struct MockDevice {}
+    struct MockDevice {
+        arguments: Vec<MockDeviceArguments>,
+    }
 
     impl MockDevice {
         fn new() -> Self {
-            Self {}
+            Self { arguments: vec![] }
         }
     }
 
     impl Present for MockDevice {
-        type PresentError = DeviceError;
+        type PresentError = core::convert::Infallible;
 
         async fn present(&mut self) -> Result<(), Self::PresentError> {
             todo!()
@@ -458,7 +520,16 @@ mod tests {
             height: u16,
             data: &[u8],
         ) -> Result<(), Self::PresentError> {
-            todo!()
+            let argument = MockDeviceArguments {
+                x: x as usize,
+                y: y as usize,
+                width: width as usize,
+                height: height as usize,
+                data: data.to_vec(),
+            };
+            self.arguments.push(argument);
+
+            Ok(())
         }
     }
 }
