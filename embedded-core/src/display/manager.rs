@@ -97,9 +97,6 @@ Display Manager → Driver	DisplayInterface
 Driver → Hardware	SPI / GPIO / Embassy
 */
 
-#[cfg(test)]
-use core::fmt;
-
 use crate::display::Present;
 use crate::display_driver::frame_buffer::FrameBufferInterface;
 use embedded_graphics::{
@@ -111,10 +108,6 @@ use embedded_graphics_core::draw_target::DrawTarget;
 const DIRTY_REGION_W: usize = 8;
 const DIRTY_REGION_H: usize = 8;
 const MAX_DIRTY_ROWS: usize = 64;
-
-// const fn div_ceil(value: usize, divisor: usize) -> usize {
-//     (value + divisor - 1) / divisor
-// }
 
 pub struct DisplayManager<D: Present, FB: FrameBufferInterface> {
     device: D,
@@ -373,16 +366,70 @@ mod tests {
         );
 
         // Third Dirty region
+        let region = dirty_region.pop().unwrap();
+        assert_eq!(0, region.x);
+        assert_eq!(8, region.y);
+        assert_eq!(DIRTY_REGION_W, region.width);
+        assert_eq!(DIRTY_REGION_H, region.height);
+        assert_eq!(
+            vec![0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+            region.data
+        );
 
         // Forth Dirty Region
+        let region = dirty_region.pop().unwrap();
+        assert_eq!(8, region.x);
+        assert_eq!(8, region.y);
+        assert_eq!(DIRTY_REGION_W, region.width);
+        assert_eq!(DIRTY_REGION_H, region.height);
+        assert_eq!(
+            vec![0x03, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+            region.data
+        );
 
         // Fifth Dirty Region
+        let region = dirty_region.pop().unwrap();
+        assert_eq!(80, region.x);
+        assert_eq!(80, region.y);
+        assert_eq!(DIRTY_REGION_W, region.width);
+        assert_eq!(DIRTY_REGION_H, region.height);
+        assert_eq!(
+            vec![0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xC0, 0xC0],
+            region.data
+        );
 
         // Sixth Dirty Region
+        let region = dirty_region.pop().unwrap();
+        assert_eq!(88, region.x);
+        assert_eq!(80, region.y);
+        assert_eq!(DIRTY_REGION_W, region.width);
+        assert_eq!(DIRTY_REGION_H, region.height);
+        assert_eq!(
+            vec![0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF],
+            region.data
+        );
 
         // Seventh Dirty Region
+        let region = dirty_region.pop().unwrap();
+        assert_eq!(80, region.x);
+        assert_eq!(88, region.y);
+        assert_eq!(DIRTY_REGION_W, region.width);
+        assert_eq!(DIRTY_REGION_H, region.height);
+        assert_eq!(
+            vec![0xC0, 0xC0, 0xC0, 0xC0, 0xC0, 0xC0, 0xC0, 0xC0],
+            region.data
+        );
 
         // Eighth Dirty Region
+        let region = dirty_region.pop().unwrap();
+        assert_eq!(88, region.x);
+        assert_eq!(88, region.y);
+        assert_eq!(DIRTY_REGION_W, region.width);
+        assert_eq!(DIRTY_REGION_H, region.height);
+        assert_eq!(
+            vec![0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF],
+            region.data
+        );
 
         // Assert dirty region in display manger is marked clean
         assert_eq!([0; MAX_DIRTY_ROWS], display_manager.dirty_regions);
@@ -476,17 +523,6 @@ mod tests {
             &self.frame_data
         }
     }
-
-    // Mock Device
-    // #[derive(Debug, PartialEq, Eq)]
-    // struct DeviceError;
-
-    // impl fmt::Display for DeviceError {
-    //     fn fmt(&self, _f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    //         todo!()
-    //     }
-    // }
-    // impl core::error::Error for DeviceError {}
 
     struct MockDeviceArguments {
         x: usize,
