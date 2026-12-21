@@ -41,6 +41,7 @@ mod tests {
         let byte = framebuffer[1023];
         assert_eq!(0xAA, byte);
 
+        // Check random buffer locations
         assert_eq!(0x00, framebuffer[1]);
         assert_eq!(0x00, framebuffer[1022]);
         assert_eq!(0x00, framebuffer[100]);
@@ -73,6 +74,7 @@ mod tests {
         let byte = framebuffer[1023];
         assert_eq!(0x00, byte);
 
+        // Check random locations
         assert_eq!(0x00, framebuffer[1]);
         assert_eq!(0x00, framebuffer[1022]);
         assert_eq!(0x00, framebuffer[100]);

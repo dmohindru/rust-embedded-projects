@@ -112,8 +112,8 @@ const MAX_DIRTY_ROWS: usize = 64;
 pub struct DisplayManager<D: Present, FB: FrameBufferInterface> {
     device: D,
     frame_buffer: FB,
-    // dirty_rect_width: usize,
-    // dirty_rect_heigh: usize,
+    max_dirty_region_bits: usize,
+    max_dirty_region_rows: usize,
     dirty_regions: [u64; MAX_DIRTY_ROWS],
 }
 
@@ -125,8 +125,8 @@ impl<D: Present, FB: FrameBufferInterface> DisplayManager<D, FB> {
         Self {
             device,
             frame_buffer,
-            // dirty_rect_width: DIRTY_REGION_W,
-            // dirty_rect_heigh: DIRTY_REGION_H,
+            max_dirty_region_bits: FB::WIDTH / DIRTY_REGION_W,
+            max_dirty_region_rows: FB::HEIGHT / DIRTY_REGION_H,
             dirty_regions: [0; MAX_DIRTY_ROWS],
         }
     }
@@ -171,8 +171,46 @@ impl<D: Present, FB: FrameBufferInterface> Present for DisplayManager<D, FB> {
     type PresentError = D::PresentError;
 
     async fn present(&mut self) -> Result<(), Self::PresentError> {
-        //self.device.present().await?;
-        todo!()
+        /*
+        1. Identify dirty regions.
+
+        2. For each dirty region:
+           a. Calculate required output buffer size.
+           b. Ask framebuffer to extract region data.
+           c. Send extracted data to display device.
+
+        3. Clear dirty region tracking.
+        */
+        for row_no in 0..self.max_dirty_region_rows {
+            let dirty_row_byte = self.dirty_regions[row_no];
+            // No need to check whole row if no region has been marked as dirty
+            if dirty_row_byte == 0 {
+                continue;
+            }
+
+            // Some region(s) marked as extract those region and send update to device drivers
+            for bit_no in 0..self.max_dirty_region_bits {
+                let is_bit_set = (dirty_row_byte >> bit_no) & 0x01 == 0x01;
+                if is_bit_set {
+                    let dirty_region_x = bit_no * DIRTY_REGION_W;
+                    let dirty_region_y = row_no * DIRTY_REGION_H;
+                    let dirty_region_bytes = self
+                        .frame_buffer
+                        .extract_region(dirty_region_x, dirty_region_y);
+                    self.device
+                        .update_rect(
+                            dirty_region_x as u16,
+                            dirty_region_y as u16,
+                            DIRTY_REGION_W as u16,
+                            DIRTY_REGION_H as u16,
+                            dirty_region_bytes,
+                        )
+                        .await?;
+                }
+            }
+        }
+        self.reset_dirty_regions();
+        Ok(())
     }
 
     async fn update_rect(
@@ -183,27 +221,16 @@ impl<D: Present, FB: FrameBufferInterface> Present for DisplayManager<D, FB> {
         height: u16,
         data: &[u8],
     ) -> Result<(), Self::PresentError> {
-        todo!()
+        self.device.update_rect(x, y, width, height, data).await
     }
 }
 
-/*
-====== Logic to implement =======
-1. Draw Target Ops
- - A pixel is set in frame buffer
- - As per the pixel coordinates a region is marked dirty in which pixel falls
-
- 2. Present ops (when dirty regions are flushed to display device)
-  - Iterate through all dirty regions
-  - For each identified dirty regions
-    - Build coordinates of dirty region rectangle window
-    - Build dirty region tightly packed frame data to be sent to display device
-    - Send update command to display device with target screen coordinates and frame data
-    - Mark dirty region as clean now
-*/
-
 #[cfg(test)]
 mod tests {
+
+    const DIRTY_REGION_BYTES: usize = DIRTY_REGION_W * DIRTY_REGION_H / 8;
+
+    use std::collections::vec_deque::VecDeque;
 
     use super::*;
     use embedded_graphics::{
@@ -333,18 +360,18 @@ mod tests {
         let mut display_manager = get_display_manager();
 
         draw_square(0, 0, 10, BinaryColor::On, &mut display_manager);
-        draw_square(85, 85, 10, BinaryColor::On, &mut display_manager);
+        draw_square(86, 86, 10, BinaryColor::On, &mut display_manager);
 
         display_manager.present().await.unwrap();
 
         // Check for dirty region and data
-        let mut dirty_region = display_manager.device.arguments;
+        let mut dirty_region = VecDeque::from(display_manager.device.arguments);
 
         // Check for number of dirty regions
         assert_eq!(8, dirty_region.len());
 
         // First Dirty region
-        let region = dirty_region.pop().unwrap();
+        let region = dirty_region.pop_front().unwrap();
         assert_eq!(0, region.x);
         assert_eq!(0, region.y);
         assert_eq!(DIRTY_REGION_W, region.width);
@@ -355,7 +382,7 @@ mod tests {
         );
 
         // Second Dirty region
-        let region = dirty_region.pop().unwrap();
+        let region = dirty_region.pop_front().unwrap();
         assert_eq!(8, region.x);
         assert_eq!(0, region.y);
         assert_eq!(DIRTY_REGION_W, region.width);
@@ -366,7 +393,7 @@ mod tests {
         );
 
         // Third Dirty region
-        let region = dirty_region.pop().unwrap();
+        let region = dirty_region.pop_front().unwrap();
         assert_eq!(0, region.x);
         assert_eq!(8, region.y);
         assert_eq!(DIRTY_REGION_W, region.width);
@@ -377,7 +404,7 @@ mod tests {
         );
 
         // Forth Dirty Region
-        let region = dirty_region.pop().unwrap();
+        let region = dirty_region.pop_front().unwrap();
         assert_eq!(8, region.x);
         assert_eq!(8, region.y);
         assert_eq!(DIRTY_REGION_W, region.width);
@@ -388,7 +415,7 @@ mod tests {
         );
 
         // Fifth Dirty Region
-        let region = dirty_region.pop().unwrap();
+        let region = dirty_region.pop_front().unwrap();
         assert_eq!(80, region.x);
         assert_eq!(80, region.y);
         assert_eq!(DIRTY_REGION_W, region.width);
@@ -399,7 +426,7 @@ mod tests {
         );
 
         // Sixth Dirty Region
-        let region = dirty_region.pop().unwrap();
+        let region = dirty_region.pop_front().unwrap();
         assert_eq!(88, region.x);
         assert_eq!(80, region.y);
         assert_eq!(DIRTY_REGION_W, region.width);
@@ -410,7 +437,7 @@ mod tests {
         );
 
         // Seventh Dirty Region
-        let region = dirty_region.pop().unwrap();
+        let region = dirty_region.pop_front().unwrap();
         assert_eq!(80, region.x);
         assert_eq!(88, region.y);
         assert_eq!(DIRTY_REGION_W, region.width);
@@ -421,7 +448,7 @@ mod tests {
         );
 
         // Eighth Dirty Region
-        let region = dirty_region.pop().unwrap();
+        let region = dirty_region.pop_front().unwrap();
         assert_eq!(88, region.x);
         assert_eq!(88, region.y);
         assert_eq!(DIRTY_REGION_W, region.width);
@@ -482,6 +509,7 @@ mod tests {
     // MockFrameBuffer
     struct MockFrameBuffer<const H: usize, const W: usize, const BYTES: usize, const STRIDE: usize> {
         frame_data: [u8; BYTES],
+        dirty_region_data: [u8; DIRTY_REGION_BYTES],
     }
 
     impl<const H: usize, const W: usize, const BYTES: usize, const STRIDE: usize>
@@ -490,6 +518,7 @@ mod tests {
         fn new() -> Self {
             Self {
                 frame_data: [0; BYTES],
+                dirty_region_data: [0; DIRTY_REGION_BYTES],
             }
         }
     }
@@ -521,6 +550,18 @@ mod tests {
 
         fn frame_data(&self) -> &[u8] {
             &self.frame_data
+        }
+
+        fn extract_region(&mut self, x: usize, y: usize) -> &[u8] {
+            for i in 0..DIRTY_REGION_H {
+                let index = (x / DIRTY_REGION_W) + (y + i) * STRIDE;
+                self.dirty_region_data[i] = self.frame_data[index];
+            }
+            &self.dirty_region_data
+        }
+
+        fn dirty_region_buffer_size(&self) -> usize {
+            DIRTY_REGION_BYTES
         }
     }
 

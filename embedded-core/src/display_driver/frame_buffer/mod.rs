@@ -17,4 +17,8 @@ pub trait FrameBufferInterface {
     fn frame_data(&self) -> &[u8];
 
     fn clear_frame_data(&mut self);
+
+    fn dirty_region_buffer_size(&self) -> usize;
+
+    fn extract_region(&mut self, x: usize, y: usize) -> &[u8];
 }

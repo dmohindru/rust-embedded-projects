@@ -1,6 +1,13 @@
 use crate::display_driver::frame_buffer::{FrameBufferInterface, PixelFormat, PixelLayout};
 use core::marker::PhantomData;
 
+const DIRTY_REGION_WIDTH: usize = 8;
+const DIRTY_REGION_HEIGHT: usize = 8;
+const MAX_BITS_PER_PIXEL: usize = 24;
+
+const REGION_BUFFER_SIZE: usize =
+    (DIRTY_REGION_WIDTH * DIRTY_REGION_HEIGHT * MAX_BITS_PER_PIXEL + 7) / 8;
+
 pub struct FrameBuffer<
     const WIDTH: usize,
     const HEIGHT: usize,
@@ -12,7 +19,9 @@ pub struct FrameBuffer<
     L: PixelLayout,
     P: PixelFormat,
 {
+    // TODO: Allocate max size of scratch buffer
     pixels: [u8; BYTES],
+    region_buffer: [u8; REGION_BUFFER_SIZE],
     _marker: PhantomData<(L, P)>,
 }
 
@@ -25,6 +34,7 @@ where
     pub fn new() -> Self {
         Self {
             pixels: [0; BYTES],
+            region_buffer: [0; REGION_BUFFER_SIZE],
             _marker: PhantomData,
         }
     }
@@ -46,6 +56,10 @@ where
 
     pub fn clear_frame_data(&mut self) {
         self.pixels.fill(0);
+    }
+
+    fn dirty_region_buffer_size(&self) -> usize {
+        P::BITS_PER_PIXEL * DIRTY_REGION_WIDTH * DIRTY_REGION_HEIGHT / 8
     }
 }
 
@@ -72,11 +86,11 @@ where
         FrameBuffer::clear_frame_data(self);
     }
 
-    // fn width(&self) -> usize {
-    //     WIDTH
-    // }
+    fn extract_region(&mut self, x: usize, y: usize) -> &[u8] {
+        todo!()
+    }
 
-    // fn height(&self) -> usize {
-    //     HEIGHT
-    // }
+    fn dirty_region_buffer_size(&self) -> usize {
+        FrameBuffer::dirty_region_buffer_size(self)
+    }
 }
