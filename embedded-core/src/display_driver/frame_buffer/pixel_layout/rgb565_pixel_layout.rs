@@ -19,6 +19,17 @@ impl PixelLayout for Rgb565PixelLayout {
     fn read_pixel(_framebuffer: &[u8], _width: usize, _x: usize, _y: usize) -> u32 {
         todo!()
     }
+
+    fn extract_region(
+        framebuffer: &[u8],
+        width: usize,
+        x: usize,
+        y: usize,
+        region_width: usize,
+        region_height: usize,
+    ) -> usize {
+        todo!()
+    }
 }
 
 #[cfg(test)]
@@ -81,5 +92,10 @@ mod tests {
         let encoded_color: u32 = 0b11111_000111_000111;
 
         Rgb565PixelLayout::write_pixel(&mut framebuffer, width, 128, 0, encoded_color);
+    }
+
+    #[test]
+    fn should_extract_region_and_return_extracted_num_of_bytes() {
+        todo!()
     }
 }

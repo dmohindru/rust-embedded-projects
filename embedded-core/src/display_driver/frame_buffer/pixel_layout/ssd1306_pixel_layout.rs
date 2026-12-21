@@ -17,6 +17,17 @@ impl PixelLayout for Ssd1306PixelLayout {
     fn read_pixel(_framebuffer: &[u8], _width: usize, _x: usize, _y: usize) -> u32 {
         todo!()
     }
+
+    fn extract_region(
+        framebuffer: &[u8],
+        width: usize,
+        x: usize,
+        y: usize,
+        region_width: usize,
+        region_height: usize,
+    ) -> usize {
+        todo!()
+    }
 }
 
 #[cfg(test)]
@@ -78,5 +89,10 @@ mod tests {
         assert_eq!(0x00, framebuffer[1]);
         assert_eq!(0x00, framebuffer[1022]);
         assert_eq!(0x00, framebuffer[100]);
+    }
+
+    #[test]
+    fn should_extract_region_and_return_extracted_num_of_bytes() {
+        todo!()
     }
 }
