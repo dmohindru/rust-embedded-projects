@@ -39,6 +39,7 @@ where
     }
 
     pub async fn update(&mut self) -> Result<(), Error<D::PresentError, D::Error>> {
+        // This operation cannot fail
         self.renderer
             .draw(
                 self.bouncing_ball_core.snapshot(),
@@ -48,11 +49,6 @@ where
             .map_err(Error::Draw)?;
 
         self.bouncing_ball_core.tick();
-
-        // This operation cannot fail
-        // self.display
-        //     .clear(*self.renderer.get_background_color())
-        //     .map_err(Error::Draw)?;
 
         // This operation cannot fail
         self.renderer
