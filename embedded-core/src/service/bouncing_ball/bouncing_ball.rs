@@ -2,7 +2,7 @@ use embedded_graphics::{draw_target::DrawTarget, pixelcolor::PixelColor};
 
 use crate::{
     display::Present,
-    service::bouncing_ball::{bouncing_ball_core::BouncingBallCore, BouncingBallRenderer},
+    service::bouncing_ball::{bouncing_ball_core::BouncingBallCore, BouncingBallRenderer, DrawOps},
 };
 
 #[derive(Debug)]
@@ -39,16 +39,24 @@ where
     }
 
     pub async fn update(&mut self) -> Result<(), Error<D::PresentError, D::Error>> {
+        // This operation cannot fail
+        self.renderer
+            .draw(
+                self.bouncing_ball_core.snapshot(),
+                &mut self.display,
+                DrawOps::Erase,
+            )
+            .map_err(Error::Draw)?;
+
         self.bouncing_ball_core.tick();
 
         // This operation cannot fail
-        self.display
-            .clear(*self.renderer.get_background_color())
-            .map_err(Error::Draw)?;
-
-        // This operation cannot fail
         self.renderer
-            .draw(self.bouncing_ball_core.snapshot(), &mut self.display)
+            .draw(
+                self.bouncing_ball_core.snapshot(),
+                &mut self.display,
+                DrawOps::Draw,
+            )
             .map_err(Error::Draw)?;
 
         self.display.present().await.map_err(Error::Present)?;
