@@ -8,4 +8,14 @@ pub trait PixelLayout {
     fn write_pixel(framebuffer: &mut [u8], width: usize, x: usize, y: usize, encoded: u32);
 
     fn read_pixel(framebuffer: &[u8], width: usize, x: usize, y: usize) -> u32;
+
+    fn extract_region(
+        framebuffer: &[u8],
+        region_buffer: &mut [u8],
+        width: usize,
+        x: usize,
+        y: usize,
+        region_width: usize,
+        region_height: usize,
+    ) -> usize;
 }

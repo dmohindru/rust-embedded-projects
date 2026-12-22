@@ -9,8 +9,9 @@ use crate::display_driver::{
 use embedded_graphics::pixelcolor::BinaryColor;
 use embedded_hal_async::i2c::I2c;
 
+// TODO: Fix Stride value here
 pub type Ssd1306FrameBuffer<const WIDTH: usize, const HEIGHT: usize, const BYTES: usize> =
-    FrameBuffer<WIDTH, HEIGHT, BYTES, Ssd1306PixelLayout, BinaryPixelFormat>;
+    FrameBuffer<WIDTH, HEIGHT, BYTES, 100, Ssd1306PixelLayout, BinaryPixelFormat>;
 
 pub type Ssd1306_128x64<D> = Ssd1306<D, 128, 64, 1024, 1025>;
 
