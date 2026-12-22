@@ -19,7 +19,6 @@ pub struct FrameBuffer<
     L: PixelLayout,
     P: PixelFormat,
 {
-    // TODO: Allocate max size of scratch buffer
     pixels: [u8; BYTES],
     region_buffer: [u8; REGION_BUFFER_SIZE],
     _marker: PhantomData<(L, P)>,
@@ -61,6 +60,19 @@ where
     fn dirty_region_buffer_size(&self) -> usize {
         P::BITS_PER_PIXEL * DIRTY_REGION_WIDTH * DIRTY_REGION_HEIGHT / 8
     }
+
+    fn extract_region(&mut self, x: usize, y: usize) -> &[u8] {
+        L::extract_region(
+            &self.pixels,
+            &mut self.region_buffer,
+            WIDTH,
+            x,
+            y,
+            DIRTY_REGION_WIDTH,
+            DIRTY_REGION_HEIGHT,
+        );
+        &self.region_buffer
+    }
 }
 
 impl<const WIDTH: usize, const HEIGHT: usize, const BYTES: usize, const STRIDE: usize, L, P>
@@ -87,7 +99,7 @@ where
     }
 
     fn extract_region(&mut self, x: usize, y: usize) -> &[u8] {
-        todo!()
+        FrameBuffer::extract_region(self, x, y)
     }
 
     fn dirty_region_buffer_size(&self) -> usize {

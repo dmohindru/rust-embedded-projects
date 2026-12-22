@@ -11,6 +11,7 @@ pub trait PixelLayout {
 
     fn extract_region(
         framebuffer: &[u8],
+        region_buffer: &mut [u8],
         width: usize,
         x: usize,
         y: usize,
