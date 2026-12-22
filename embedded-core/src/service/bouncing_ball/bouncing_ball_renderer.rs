@@ -8,6 +8,10 @@ use embedded_graphics_core::draw_target::DrawTarget;
 
 use crate::service::bouncing_ball::bouncing_ball_core::BouncingBallSnapshot;
 
+pub enum DrawOps {
+    Erase,
+    Draw,
+}
 pub struct BouncingBallRenderer<C>
 where
     C: PixelColor,
@@ -27,11 +31,20 @@ where
         }
     }
 
-    pub fn draw<D>(&self, snapshot: BouncingBallSnapshot, display: &mut D) -> Result<(), D::Error>
+    pub fn draw<D>(
+        &self,
+        snapshot: BouncingBallSnapshot,
+        display: &mut D,
+        draw_ops: DrawOps,
+    ) -> Result<(), D::Error>
     where
         D: DrawTarget<Color = C>,
     {
-        let fill_style = PrimitiveStyle::with_fill(self.ball_color);
+        let color = match draw_ops {
+            DrawOps::Erase => self.background_color,
+            DrawOps::Draw => self.ball_color,
+        };
+        let fill_style = PrimitiveStyle::with_fill(color);
         let transformed_x_one = snapshot.ball_coordinates.0.x - snapshot.radius as i32;
         let transformed_y_one = snapshot.ball_coordinates.0.y - snapshot.radius as i32;
         Circle::new(
@@ -93,7 +106,9 @@ mod tests {
             radius: 1,
         };
 
-        renderer.draw(snapshot, &mut display).unwrap();
+        renderer
+            .draw(snapshot, &mut display, DrawOps::Draw)
+            .unwrap();
         let output_setting = OutputSettingsBuilder::new()
             .theme(BinaryColorTheme::OledWhite)
             .build();
@@ -124,7 +139,9 @@ mod tests {
             radius: 2,
         };
 
-        renderer.draw(snapshot, &mut display).unwrap();
+        renderer
+            .draw(snapshot, &mut display, DrawOps::Draw)
+            .unwrap();
         display.assert_pattern(&[" ##   ## ", "#### ####", "#### ####", " ##   ## "]);
     }
 }
