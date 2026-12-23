@@ -10,9 +10,8 @@ use embedded_hal::digital::OutputPin;
 use embedded_hal_async::delay::DelayNs;
 use embedded_hal_async::spi::SpiDevice;
 
-// TODO Fix stride value here
 pub type St7735Rgb565FrameBuffer<const WIDTH: usize, const HEIGHT: usize, const BYTES: usize> =
-    FrameBuffer<WIDTH, HEIGHT, BYTES, 100, Rgb565PixelLayout, Rgb565PixelFormat>;
+    FrameBuffer<WIDTH, HEIGHT, BYTES, 256, Rgb565PixelLayout, Rgb565PixelFormat>;
 
 pub struct St7735<SPI, DC, RST, FB, D, const WIDTH: usize, const HEIGHT: usize, const BYTES: usize>
 where

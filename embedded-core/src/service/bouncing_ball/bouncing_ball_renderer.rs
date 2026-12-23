@@ -31,6 +31,14 @@ where
         }
     }
 
+    pub fn init<D>(&self, display: &mut D) -> Result<(), D::Error>
+    where
+        D: DrawTarget<Color = C>,
+    {
+        display.clear(self.background_color)?;
+        Ok(())
+    }
+
     pub fn draw<D>(
         &self,
         snapshot: BouncingBallSnapshot,

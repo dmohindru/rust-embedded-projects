@@ -17,9 +17,16 @@ use embassy_sync::{
 };
 use embassy_time::{Delay, Timer};
 use embedded_core::{
-    cursor::StepCursorCircular, display_driver::st7735_driver::v2::St7735, frame::Direction,
-    input_device::make_code_input::MakeCodeInput, output::NoopOutputPin, shift_register::Hc165,
+    display::manager::DisplayManager,
+    display_driver::st7735_driver::{v2::St7735, St7735Rgb565FrameBuffer},
+    frame::Direction,
+    input_device::make_code_input::MakeCodeInput,
+    output::NoopOutputPin,
+    service::bouncing_ball::BouncingBall,
+    shift_register::Hc165,
 };
+use embedded_graphics::pixelcolor::{Rgb565, RgbColor};
+
 use static_cell::StaticCell;
 use {defmt_rtt as _, panic_probe as _};
 
@@ -32,93 +39,29 @@ type MySpi = Spim<'static, peripherals::TWISPI0>;
 type SpiBus = Mutex<NoopRawMutex, MySpi>;
 type St7735SpiDevice = SpiDevice<'static, NoopRawMutex, MySpi, NoopOutputPin>;
 type St7735Driver = St7735<St7735SpiDevice, Output<'static>, Output<'static>, Delay, WIDTH, HEIGHT>;
+type FrameBufferType = St7735Rgb565FrameBuffer<WIDTH, HEIGHT, BYTES, STRIDE>;
+type DisplayManagerType = DisplayManager<St7735Driver, FrameBufferType>;
+
+type BouncingBallType = BouncingBall<DisplayManagerType, WIDTH, HEIGHT, Rgb565>;
+
+static BOUNCING_BALL: StaticCell<BouncingBallType> = StaticCell::new();
 
 static SPI_BUS: StaticCell<SpiBus> = StaticCell::new();
 static CHANNEL: Channel<ThreadModeRawMutex, Direction, 1> = Channel::new();
-// Color codes
-const RED_COLOR: u16 = 0xF800;
-const GREEN_COLOR: u16 = 0x07E0;
-const BLUE_COLOR: u16 = 0x001F;
-const YELLOW_COLOR: u16 = 0xFFE0;
-const BLACK_COLOR: u16 = 0x0000;
-
 const WIDTH: usize = 128;
 const HEIGHT: usize = 160;
-const RECT_WIDTH: usize = 20;
-const RECT_HEIGHT: usize = 20;
-const BYTES_PER_PIXEL: usize = 2;
-const RECT_FRAME_BUFFER_SIZE: usize = RECT_WIDTH * RECT_HEIGHT * BYTES_PER_PIXEL;
-const SCREEN_FRAME_BUFFER_SIZE: usize = WIDTH * HEIGHT * BYTES_PER_PIXEL;
-
-static RED_FRAME_BUFFER: [u8; RECT_FRAME_BUFFER_SIZE] = create_rect_frame(RED_COLOR);
-static GREEN_FRAME_BUFFER: [u8; RECT_FRAME_BUFFER_SIZE] = create_rect_frame(GREEN_COLOR);
-static BLUE_FRAME_BUFFER: [u8; RECT_FRAME_BUFFER_SIZE] = create_rect_frame(BLUE_COLOR);
-static YELLOW_FRAME_BUFFER: [u8; RECT_FRAME_BUFFER_SIZE] = create_rect_frame(YELLOW_COLOR);
-static BLACK_FRAME_BUFFER: [u8; RECT_FRAME_BUFFER_SIZE] = create_rect_frame(BLACK_COLOR);
-
-static SCREEN_BACKGROUND_BUFFER: [u8; SCREEN_FRAME_BUFFER_SIZE] = create_rect_frame(BLACK_COLOR);
-
-const fn create_rect_frame<const SIZE: usize>(color: u16) -> [u8; SIZE] {
-    let mut buffer = [0u8; SIZE];
-    let high_byte = (color >> 8) as u8;
-    let low_byte = color as u8;
-    let mut i = 0;
-    while i < SIZE {
-        buffer[i] = if i % 2 == 0 { high_byte } else { low_byte };
-
-        i += 1;
-    }
-    buffer
-}
+const BYTES: usize = WIDTH * HEIGHT * 2;
+const STRIDE: usize = WIDTH * 2;
 
 #[embassy_executor::task]
-async fn input_scanner(
-    mut make_code_input: MakeCodeInput<Hc165<Input<'static>, Output<'static>, Delay>>,
-    sender: Sender<'static, ThreadModeRawMutex, Direction, 1>,
+async fn animation_task(
+    bouncing_ball: &'static mut BouncingBall<DisplayManagerType, WIDTH, HEIGHT, Rgb565>,
 ) {
-    loop {
-        let report = make_code_input.read_input_report().await.unwrap();
-        if report.a_btn_pressed {
-            sender.send(Direction::Left).await;
-        }
-        if report.b_btn_pressed {
-            sender.send(Direction::Right).await;
-        }
-        Timer::after_millis(150).await;
-    }
-}
+    bouncing_ball.init().await.unwrap();
 
-#[embassy_executor::task]
-async fn frame_updater(
-    mut st7735_driver: St7735Driver,
-    receiver: Receiver<'static, ThreadModeRawMutex, Direction, 1>,
-) {
-    let mut circular_cursor = StepCursorCircular::new(3, 0, 1, 4);
-    let coordinates: [(u16, u16, &[u8; 800]); 4] = [
-        // TOP LEFT - Red Color
-        (0, 0, &RED_FRAME_BUFFER),
-        // TOP RIGHT - Green Color
-        (107, 0, &GREEN_FRAME_BUFFER),
-        // BOTTOM RIGHT - Blue Color
-        (107, 139, &BLUE_FRAME_BUFFER),
-        // BOTTOM LEFT - Yellow Color
-        (0, 139, &YELLOW_FRAME_BUFFER),
-    ];
     loop {
-        let button_pressed = receiver.receive().await;
-        let previous_index = circular_cursor.current_value() as usize;
-        let (prev_x, prev_y, _) = coordinates[previous_index];
-        st7735_driver
-            .update_rect(prev_x, prev_y, RECT_WIDTH, RECT_WIDTH, &BLACK_FRAME_BUFFER)
-            .await
-            .unwrap();
-        circular_cursor.move_step(button_pressed);
-        let new_index = circular_cursor.current_value() as usize;
-        let (new_x, new_y, buffer) = coordinates[new_index];
-        st7735_driver
-            .update_rect(new_x, new_y, RECT_WIDTH, RECT_HEIGHT, buffer)
-            .await
-            .unwrap();
+        bouncing_ball.update().await.unwrap();
+        Timer::after_millis(70).await;
     }
 }
 
@@ -163,21 +106,14 @@ async fn main(spawner: Spawner) {
 
     st7735_driver.initialize().await.unwrap();
     info!("Initialization command sent");
-    st7735_driver
-        .update_rect(0, 0, WIDTH, HEIGHT, &SCREEN_BACKGROUND_BUFFER)
-        .await
-        .unwrap();
 
-    st7735_driver
-        .update_rect(0, 0, RECT_WIDTH, RECT_HEIGHT, &RED_FRAME_BUFFER)
-        .await
-        .unwrap();
+    let bouncing_ball = BOUNCING_BALL.init_with(|| {
+        let frame_buffer = FrameBufferType::new();
 
-    spawner
-        .spawn(input_scanner(make_code_input, input_btn_sender))
-        .expect("Failed to spawn input scanner task");
+        let display_manager = DisplayManager::new(st7735_driver, frame_buffer);
 
-    spawner
-        .spawn(frame_updater(st7735_driver, frame_updater_receiver))
-        .expect("Failed to spawn frame updater task");
+        BouncingBall::new(display_manager, 5, 4, Rgb565::YELLOW, Rgb565::RED)
+    });
+
+    spawner.spawn(animation_task(bouncing_ball)).unwrap();
 }
