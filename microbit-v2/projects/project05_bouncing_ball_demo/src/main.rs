@@ -4,6 +4,7 @@
 use defmt::info;
 use embassy_embedded_hal::shared_bus::asynch::spi::SpiDevice;
 use embassy_executor::Spawner;
+use embassy_futures::select::{select3, Either3};
 use embassy_nrf::{
     bind_interrupts,
     gpio::{Input, Level, Output, OutputDrive, Pull},
@@ -14,10 +15,12 @@ use embassy_sync::{
     blocking_mutex::raw::{NoopRawMutex, ThreadModeRawMutex},
     channel::{Channel, Receiver, Sender},
     mutex::Mutex,
+    signal::Signal,
 };
 use embassy_time::{Delay, Timer};
 use embedded_core::{
-    display::manager::DisplayManager,
+    cursor::StepCursorCircular,
+    display::manager::v1::DisplayManager,
     display_driver::st7735_driver::{v2::St7735, St7735Rgb565FrameBuffer},
     frame::Direction,
     input_device::make_code_input::MakeCodeInput,
@@ -43,25 +46,65 @@ type FrameBufferType = St7735Rgb565FrameBuffer<WIDTH, HEIGHT, BYTES, STRIDE>;
 type DisplayManagerType = DisplayManager<St7735Driver, FrameBufferType>;
 
 type BouncingBallType = BouncingBall<DisplayManagerType, WIDTH, HEIGHT, Rgb565>;
+type MakeCodeInputType = MakeCodeInput<Hc165<Input<'static>, Output<'static>, Delay>>;
 
 static BOUNCING_BALL: StaticCell<BouncingBallType> = StaticCell::new();
-
+const CHANNEL_SIZE: usize = 1;
 static SPI_BUS: StaticCell<SpiBus> = StaticCell::new();
-static CHANNEL: Channel<ThreadModeRawMutex, Direction, 1> = Channel::new();
+static CHANNEL: Channel<ThreadModeRawMutex, Direction, CHANNEL_SIZE> = Channel::new();
+static APP_STATE_SIGNAL: Signal<ThreadModeRawMutex, ()> = Signal::new();
+
 const WIDTH: usize = 128;
 const HEIGHT: usize = 160;
 const BYTES: usize = WIDTH * HEIGHT * 2;
 const STRIDE: usize = WIDTH * 2;
 
 #[embassy_executor::task]
+async fn read_input_task(
+    mut make_code_input: MakeCodeInputType,
+    delay_sender: Sender<'static, ThreadModeRawMutex, Direction, CHANNEL_SIZE>,
+) {
+    loop {
+        let report = make_code_input.read_input_report().await.unwrap();
+        if report.menu_btn_pressed {
+            APP_STATE_SIGNAL.signal(());
+        }
+        if report.a_btn_pressed {
+            // Increase delay
+            delay_sender.send(Direction::Right).await;
+        }
+        if report.b_btn_pressed {
+            // Decrease delay
+            delay_sender.send(Direction::Left).await;
+        }
+    }
+}
+
+#[embassy_executor::task]
 async fn animation_task(
     bouncing_ball: &'static mut BouncingBall<DisplayManagerType, WIDTH, HEIGHT, Rgb565>,
+    delay_receiver: Receiver<'static, ThreadModeRawMutex, Direction, CHANNEL_SIZE>,
 ) {
     bouncing_ball.init().await.unwrap();
+    let mut animation_running = true;
+    let mut delay_cursor = StepCursorCircular::new(100, 20, 20, 5);
 
     loop {
-        bouncing_ball.update().await.unwrap();
-        Timer::after_millis(70).await;
+        let app_state_future = APP_STATE_SIGNAL.wait();
+        let timer_future = Timer::after_millis(delay_cursor.current_value() as u64);
+        let delay_future = delay_receiver.receive();
+
+        match select3(app_state_future, timer_future, delay_future).await {
+            Either3::First(_) => {
+                animation_running = !animation_running;
+            }
+            Either3::Second(_) => {
+                if animation_running {
+                    bouncing_ball.update().await.unwrap();
+                }
+            }
+            Either3::Third(direction) => delay_cursor.move_step(direction),
+        }
     }
 }
 
@@ -71,7 +114,8 @@ async fn main(spawner: Spawner) {
 
     // ***Configure SPI and ST7735 display.***
     let mut config = spim::Config::default();
-    config.frequency = spim::Frequency::M1;
+    // config.frequency = spim::Frequency::M1;
+    config.frequency = spim::Frequency::M8;
     config.mode = embedded_hal::spi::MODE_0;
 
     // LCD_MOSI: P15 - P0.13
@@ -102,7 +146,7 @@ async fn main(spawner: Spawner) {
 
     // *** Sender & Receiver ***
     let input_btn_sender = CHANNEL.sender();
-    let frame_updater_receiver = CHANNEL.receiver();
+    let input_btn_receiver = CHANNEL.receiver();
 
     st7735_driver.initialize().await.unwrap();
     info!("Initialization command sent");
@@ -112,8 +156,13 @@ async fn main(spawner: Spawner) {
 
         let display_manager = DisplayManager::new(st7735_driver, frame_buffer);
 
-        BouncingBall::new(display_manager, 5, 4, Rgb565::YELLOW, Rgb565::RED)
+        BouncingBall::new(display_manager, 10, 4, Rgb565::YELLOW, Rgb565::RED)
     });
 
-    spawner.spawn(animation_task(bouncing_ball)).unwrap();
+    spawner
+        .spawn(animation_task(bouncing_ball, input_btn_receiver))
+        .unwrap();
+    spawner
+        .spawn(read_input_task(make_code_input, input_btn_sender))
+        .unwrap();
 }

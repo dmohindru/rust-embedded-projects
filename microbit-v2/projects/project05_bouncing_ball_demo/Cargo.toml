@@ -11,6 +11,7 @@ embassy-embedded-hal = { workspace = true }
 embassy-sync = { workspace = true }
 embassy-time = { workspace = true }
 embassy-nrf = { workspace = true }
+embassy-futures = { workspace = true }
 embedded-core = { workspace = true }
 
 defmt = { workspace = true }

@@ -39,6 +39,7 @@ embassy-time = { version = "0.4.0", features = [
 ] }
 embassy-sync = "0.6.2"
 embedded-alloc = "0.5"
+embassy-futures = "0.1.2"
 embedded-core = { path = "../embedded-core" }
 embassy-embedded-hal = "0.3.2"
 static_cell = "2.1.1"
