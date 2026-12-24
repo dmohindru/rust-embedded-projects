@@ -6,6 +6,13 @@
 
 - This project will lay a foundation for future game development on [Elecfreaks microbit-v2 gaming shield](https://shop.elecfreaks.com/collections/all-product/products/micro-bit-retro-programming-arcade)
 
+## Functioning
+
+- Screen show the bouncing ball animation
+- menu press pauses the animation
+- A button press increase the animation speed
+- B button press decrease the animation speed
+
 ## Demo
 
 ![Demo Animation](./demo.gif)
