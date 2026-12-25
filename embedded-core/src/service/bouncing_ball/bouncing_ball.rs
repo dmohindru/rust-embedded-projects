@@ -38,6 +38,12 @@ where
         }
     }
 
+    pub async fn init(&mut self) -> Result<(), Error<D::PresentError, D::Error>> {
+        self.renderer.init(&mut self.display).map_err(Error::Draw)?;
+        self.display.present().await.map_err(Error::Present)?;
+        Ok(())
+    }
+
     pub async fn update(&mut self) -> Result<(), Error<D::PresentError, D::Error>> {
         // This operation cannot fail
         self.renderer

@@ -113,16 +113,16 @@ where
             todo!()
         }
         let sixteen_bpp_bytes = 2;
-        let stride = width * sixteen_bpp_bytes;
 
-        if data.len() < height * stride {
+        let expected_bytes = width * height * sixteen_bpp_bytes;
+
+        if data.len() != expected_bytes {
             return Err(Error::DataBuffer(Self::get_error_message(
                 "Invalid data buffer size",
             )));
         }
 
         let x_end = x.saturating_add(width as u16 - 1).min((WIDTH - 1) as u16);
-        // let y_end = y + height as u16 - 1;
         let y_end = y.saturating_add(height as u16 - 1).min((HEIGHT - 1) as u16);
         self.write(Command::CASET([x, x_end])).await?;
         self.write(Command::RASET([y, y_end])).await?;

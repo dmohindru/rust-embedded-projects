@@ -62,7 +62,7 @@ where
     }
 
     fn extract_region(&mut self, x: usize, y: usize) -> &[u8] {
-        L::extract_region(
+        let bytes_written = L::extract_region(
             &self.pixels,
             &mut self.region_buffer,
             WIDTH,
@@ -71,7 +71,7 @@ where
             DIRTY_REGION_WIDTH,
             DIRTY_REGION_HEIGHT,
         );
-        &self.region_buffer
+        &self.region_buffer[..bytes_written]
     }
 }
 

@@ -13,8 +13,7 @@ use embassy_nrf::{
 use embassy_sync::{blocking_mutex::raw::NoopRawMutex, mutex::Mutex};
 use embassy_time::Delay;
 use embedded_core::display_driver::st7735_driver::{
-    v1::{St7735, St7735Rgb565FrameBuffer},
-    ColorFormat,
+    v1::St7735, ColorFormat, St7735Rgb565FrameBuffer,
 };
 use embedded_graphics::pixelcolor::Rgb565;
 
@@ -33,13 +32,14 @@ static SPI_BUS: StaticCell<SpiBus> = StaticCell::new();
 const WIDTH: usize = 128;
 const HEIGHT: usize = 160;
 const BYTES: usize = WIDTH * HEIGHT * 2;
+const STRIDE: usize = WIDTH * 2;
 
 type St7735SpiDevice = SpiDevice<'static, NoopRawMutex, MySpi, NoopOutputPin>;
 type St7735Driver = St7735<
     St7735SpiDevice,
     Output<'static>,
     Output<'static>,
-    St7735Rgb565FrameBuffer<WIDTH, HEIGHT, BYTES>,
+    St7735Rgb565FrameBuffer<WIDTH, HEIGHT, BYTES, STRIDE>,
     Delay,
     WIDTH,
     HEIGHT,
@@ -62,7 +62,7 @@ async fn main(_spawner: Spawner) {
 
     let spi = Spim::new_txonly(p.TWISPI0, Irqs, p.P0_17, p.P0_13, config);
 
-    let frame_buffer = St7735Rgb565FrameBuffer::<WIDTH, HEIGHT, BYTES>::new();
+    let frame_buffer = St7735Rgb565FrameBuffer::<WIDTH, HEIGHT, BYTES, STRIDE>::new();
     let rst = Output::new(p.P1_02, Level::High, OutputDrive::Standard);
     let dc = Output::new(p.P0_10, Level::Low, OutputDrive::Standard);
 
